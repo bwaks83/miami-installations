@@ -105,7 +105,7 @@
     <div class="city-group combined-group">
       <div class="city-header"><div class="city-name">Miami + Orlando</div></div>
       <div class="city-cards orlando-cards">
-        <article class="panel kpi combined-card"><div class="metric-heading"><span class="metric-type">Diffusers</span><span class="metric-title">Installed per business day</span></div><div class="value" id="kpiDailyAverage">—</div><div class="sub" id="kpiDailyAverageSub" title="Combined year-to-date diffusers divided by elapsed Monday–Friday days, including today. Miami local date; holidays are not deducted."></div></article>
+        <article class="panel kpi combined-card"><div class="metric-heading"><span class="metric-type">Diffusers</span><span class="metric-title">Business days per diffuser</span></div><div class="value" id="kpiDailyAverage">—</div><div class="sub" id="kpiDailyAverageSub" title="Elapsed Monday–Friday days divided by combined year-to-date installed diffusers, including today. Miami local date; holidays are not deducted."></div></article>
       </div>
     </div>
   </section>
@@ -145,7 +145,7 @@ function compute(records,instant=new Date()){
   const completed=records.filter(r=>isDone(r)&&r.fields.Date);const doneYear=completed.filter(r=>new Date(r.fields.Date+"T00:00:00").getFullYear()===year);
   const installedToDate=doneYear.filter(r=>new Date(r.fields.Date+"T00:00:00")<=today).reduce((sum,r)=>sum+parseNumber(r.fields.Diffusers),0);
   const orlandoInstalled=ORLANDO_INSTALLED_BY_YEAR[year]||0,combinedInstalled=installedToDate+orlandoInstalled;
-  const businessDays=elapsedBusinessDays(today),dailyAverage=businessDays?combinedInstalled/businessDays:null;
+  const businessDays=elapsedBusinessDays(today),dailyAverage=combinedInstalled>0?businessDays/combinedInstalled:null;
   const monthDiffusers=completed.filter(r=>{const d=new Date(r.fields.Date+"T00:00:00");return d>=monthStart&&d<nextMonth}).reduce((s,r)=>s+parseNumber(r.fields.Diffusers),0);
   const prevDiffusers=completed.filter(r=>{const d=new Date(r.fields.Date+"T00:00:00");return d>=prevMonth&&d<monthStart}).reduce((s,r)=>s+parseNumber(r.fields.Diffusers),0);
   const scheduled=records.filter(r=>r.fields.Date&&!isDone(r));
@@ -156,8 +156,8 @@ function compute(records,instant=new Date()){
   return{year,doneYear,installedToDate,orlandoInstalled,combinedInstalled,businessDays,dailyAverage,monthDiffusers,prevDiffusers,upcoming,scheduledDiffusers2026,scheduledDiffusers2027,months};
 }
 function render(k){
-  document.getElementById("kpiDailyAverage").textContent=k.dailyAverage===null?"—":new Intl.NumberFormat(CONFIG.LOCALE,{minimumFractionDigits:3,maximumFractionDigits:3}).format(k.dailyAverage);
-  document.getElementById("kpiDailyAverageSub").textContent=`(${fmtNum(k.installedToDate)} + ${fmtNum(k.orlandoInstalled)}) / ${fmtNum(k.businessDays)} weekdays YTD`;
+  document.getElementById("kpiDailyAverage").textContent=k.dailyAverage===null?"—":new Intl.NumberFormat(CONFIG.LOCALE,{minimumFractionDigits:2,maximumFractionDigits:2}).format(k.dailyAverage);
+  document.getElementById("kpiDailyAverageSub").textContent=`${fmtNum(k.businessDays)} weekdays / (${fmtNum(k.installedToDate)} + ${fmtNum(k.orlandoInstalled)}) diffusers`;
   document.getElementById("kpiOrlandoDone").textContent=fmtNum(k.orlandoInstalled);
 
   document.getElementById("yearPill").textContent=k.year;document.getElementById("kpiMonth").textContent=fmtNum(k.monthDiffusers);
