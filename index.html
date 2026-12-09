@@ -35,7 +35,7 @@
   .miami-group{border:1px solid rgba(101,169,255,.38);background:linear-gradient(145deg,rgba(101,169,255,.055),rgba(15,21,29,.82))}
   .miami-group .city-name{color:#91c2ff}
   .city-cards{display:grid;flex:1;gap:11px}
-  .miami-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .miami-cards{grid-template-columns:repeat(5,minmax(0,1fr))}
   .orlando-cards{grid-template-columns:1fr}
   .panel{border:1px solid var(--border);border-radius:14px;background:linear-gradient(150deg,rgba(24,35,49,.88),rgba(15,21,29,.96));box-shadow:0 12px 34px rgba(0,0,0,.12)}
   .kpi{min-height:140px;padding:18px 19px 16px;display:grid;grid-template-rows:auto 1fr auto;align-items:start;justify-items:center;text-align:center}
@@ -69,7 +69,7 @@
   .future-row .badge{border-color:rgba(169,149,255,.28);background:rgba(169,149,255,.09);color:#d4cbff}.future-row .badge::before{background:var(--future)}
   .months{display:grid;gap:10px;margin-top:4px}.month{padding:13px;border:1px solid var(--border);border-radius:11px;background:rgba(8,13,19,.35)}.month-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}.month-name{font-size:12px;font-weight:650}.month-total{color:var(--muted);font-size:11px}.bar{height:7px;border-radius:999px;background:#0a1017;overflow:hidden}.bar span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#3b7fd6,var(--accent))}
   .footnote{margin:16px 2px 0;color:#718197;font-size:11px}
-  @media(max-width:1100px){.kpis{grid-template-columns:1fr}.content{grid-template-columns:1fr}.orlando-cards{grid-template-columns:1fr}.orlando-card{min-height:132px}}
+  @media(max-width:1100px){.miami-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.kpis{grid-template-columns:1fr}.content{grid-template-columns:1fr}.orlando-cards{grid-template-columns:1fr}.orlando-card{min-height:132px}}
   @media(max-width:720px){header{padding:14px}.meta span{display:none}main{padding:20px 14px}.hero{align-items:start}.hero h2{font-size:23px}.miami-cards{grid-template-columns:1fr}.kpi{min-height:118px}.content{margin-top:14px}.table-panel{padding:15px}}
   @media(max-width:460px){.year-pill{display:none}}
 </style>
@@ -86,6 +86,7 @@
     <div class="city-group miami-group">
       <div class="city-header"><div class="city-name">Miami</div></div>
       <div class="city-cards miami-cards">
+        <article class="panel kpi miami-card"><div class="metric-heading"><span class="metric-type">Diffusers</span><span class="metric-title">Installed per business day</span></div><div class="value" id="kpiDailyAverage">—</div><div class="sub" id="kpiDailyAverageSub" title="Year-to-date completed diffusers divided by elapsed Monday–Friday days, including today. Miami local date; holidays are not deducted."></div></article>
         <article class="panel kpi miami-card"><div class="metric-heading"><span class="metric-type">Diffusers</span><span class="metric-title">Installed this month</span></div><div class="value" id="kpiMonth">—</div><div class="sub" id="kpiMonthSub"></div></article>
         <article class="panel kpi miami-card"><div class="metric-heading"><span class="metric-type">Diffusers</span><span class="metric-title">Installed this year</span></div><div class="value" id="kpiDone">—</div><div class="sub" id="kpiDoneSub"></div></article>
         <article class="panel kpi miami-card"><div class="metric-heading"><span class="metric-type">Installations</span><span class="metric-title">Scheduled installations 2026</span></div><div class="value" id="kpiScheduledDiffusers2026">—</div><div class="sub">2026 dates only</div></article>
@@ -120,10 +121,20 @@ async function fetchInstallations(){
   const url=new URL(`https://api.airtable.com/v0/${CONFIG.BASE_ID}/${CONFIG.TABLE_INSTALLS}`);["Name","Date","Diffusers","Notes"].forEach(f=>url.searchParams.append("fields[]",f));
   const records=[];let offset;do{if(offset)url.searchParams.set("offset",offset);const res=await fetch(url,{headers:{Authorization:`Bearer ${CONFIG.AIRTABLE_TOKEN}`}});if(!res.ok)throw new Error(`Airtable: ${res.status} ${res.statusText}`);const data=await res.json();records.push(...data.records);offset=data.offset}while(offset);return records;
 }
-function compute(records){
-  const now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),year=now.getFullYear();
+function elapsedBusinessDays(today){
+  let days=0;
+  for(const date=new Date(today.getFullYear(),0,1);date<=today;date.setDate(date.getDate()+1)){
+    if(date.getDay()!==0&&date.getDay()!==6)days++;
+  }
+  return days;
+}
+function compute(records,instant=new Date()){
+  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"numeric",day:"numeric"}).formatToParts(instant).filter(p=>p.type!=="literal").map(p=>[p.type,Number(p.value)]));
+  const now=new Date(parts.year,parts.month-1,parts.day),today=new Date(now.getFullYear(),now.getMonth(),now.getDate()),year=now.getFullYear();
   const monthStart=new Date(year,now.getMonth(),1),nextMonth=new Date(year,now.getMonth()+1,1),prevMonth=new Date(year,now.getMonth()-1,1);
   const completed=records.filter(r=>isDone(r)&&r.fields.Date);const doneYear=completed.filter(r=>new Date(r.fields.Date+"T00:00:00").getFullYear()===year);
+  const installedToDate=doneYear.filter(r=>new Date(r.fields.Date+"T00:00:00")<=today).reduce((sum,r)=>sum+parseNumber(r.fields.Diffusers),0);
+  const businessDays=elapsedBusinessDays(today),dailyAverage=businessDays?installedToDate/businessDays:null;
   const monthDiffusers=completed.filter(r=>{const d=new Date(r.fields.Date+"T00:00:00");return d>=monthStart&&d<nextMonth}).reduce((s,r)=>s+parseNumber(r.fields.Diffusers),0);
   const prevDiffusers=completed.filter(r=>{const d=new Date(r.fields.Date+"T00:00:00");return d>=prevMonth&&d<monthStart}).reduce((s,r)=>s+parseNumber(r.fields.Diffusers),0);
   const scheduled=records.filter(r=>r.fields.Date&&!isDone(r));
@@ -131,9 +142,12 @@ function compute(records){
   const scheduledDiffusers2026=scheduled.filter(r=>new Date(r.fields.Date+"T00:00:00").getFullYear()===2026).reduce((s,r)=>s+parseNumber(r.fields.Diffusers),0);
   const scheduledDiffusers2027=scheduled.filter(r=>new Date(r.fields.Date+"T00:00:00").getFullYear()===2027).reduce((s,r)=>s+parseNumber(r.fields.Diffusers),0);
   const months=Array.from({length:12},(_,i)=>({name:new Date(year,i,1).toLocaleDateString(CONFIG.DATE_LOCALE,{month:"short"}),value:0}));doneYear.forEach(r=>months[new Date(r.fields.Date+"T00:00:00").getMonth()].value+=parseNumber(r.fields.Diffusers));
-  return{year,doneYear,monthDiffusers,prevDiffusers,upcoming,scheduledDiffusers2026,scheduledDiffusers2027,months};
+  return{year,doneYear,installedToDate,businessDays,dailyAverage,monthDiffusers,prevDiffusers,upcoming,scheduledDiffusers2026,scheduledDiffusers2027,months};
 }
 function render(k){
+  document.getElementById("kpiDailyAverage").textContent=k.dailyAverage===null?"—":new Intl.NumberFormat(CONFIG.LOCALE,{minimumFractionDigits:3,maximumFractionDigits:3}).format(k.dailyAverage);
+  document.getElementById("kpiDailyAverageSub").textContent=`${fmtNum(k.installedToDate)} diffusers / ${fmtNum(k.businessDays)} weekdays YTD`;
+
   document.getElementById("yearPill").textContent=k.year;document.getElementById("kpiMonth").textContent=fmtNum(k.monthDiffusers);
   const delta=k.monthDiffusers-k.prevDiffusers,pct=k.prevDiffusers?delta/k.prevDiffusers*100:(k.monthDiffusers?100:0),cls=delta>0?"up":delta<0?"down":"flat",arrow=delta>0?"▲":delta<0?"▼":"▬";
   document.getElementById("kpiMonthSub").innerHTML=`<span class="${cls}">${arrow} ${delta>=0?"+":""}${fmtNum(delta)} (${pct.toFixed(0)}%)</span> vs last month`;
