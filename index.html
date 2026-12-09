@@ -157,7 +157,7 @@ function compute(records,instant=new Date()){
 }
 function render(k){
   document.getElementById("kpiDailyAverage").textContent=k.dailyAverage===null?"—":new Intl.NumberFormat(CONFIG.LOCALE,{minimumFractionDigits:2,maximumFractionDigits:2}).format(k.dailyAverage);
-  document.getElementById("kpiDailyAverageSub").textContent=`${fmtNum(k.businessDays)} weekdays / (${fmtNum(k.installedToDate)} + ${fmtNum(k.orlandoInstalled)}) diffusers`;
+  document.getElementById("kpiDailyAverageSub").textContent="Weekdays divided by diffusers";
   document.getElementById("kpiOrlandoDone").textContent=fmtNum(k.orlandoInstalled);
 
   document.getElementById("yearPill").textContent=k.year;document.getElementById("kpiMonth").textContent=fmtNum(k.monthDiffusers);
